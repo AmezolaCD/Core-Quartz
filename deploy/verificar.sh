@@ -14,13 +14,19 @@ set -Eeuo pipefail
 AQUI="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$AQUI"
 
-: "${CQ_ORIGEN:=localhost}"
-export CQ_ORIGEN
+# El origen sale de la variable o del .env, y NO se exporta: `docker compose`
+# daría prioridad a un valor exportado sobre deploy/.env, y el Caddy que levanta
+# este script quedaría con otro origen (pasó: localhost en lugar del dominio).
+ORIGEN="${CQ_ORIGEN:-}"
+if [ -z "$ORIGEN" ] && [ -f .env ]; then
+  ORIGEN="$(sed -n 's/^CQ_ORIGEN=//p' .env | head -1)"
+fi
+: "${ORIGEN:=localhost}"
 # `CQ_ORIGEN` puede venir sin esquema (HTTPS, el de siempre) o con él: con
 # `http://` el origen está detrás de un túnel que pone el HTTPS.
-case "$CQ_ORIGEN" in
-  http://*|https://*) BASE="$CQ_ORIGEN" ;;
-  *)                  BASE="https://${CQ_ORIGEN}" ;;
+case "$ORIGEN" in
+  http://*|https://*) BASE="$ORIGEN" ;;
+  *)                  BASE="https://${ORIGEN}" ;;
 esac
 
 # Con `localhost`, Caddy firma con su CA interna, que este curl no conoce.
