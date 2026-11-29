@@ -100,18 +100,20 @@ echo "La url_base del CRM es absoluta"
 # Es el error silencioso más fácil de cometer: la semilla sólo corre en la
 # PRIMERA migración, así que cambiar CQ_URL_CRM después no actualiza la fila y
 # la entrada al CRM queda cayendo dentro del propio portal.
+crm_err="$(mktemp)"
 crm="$(docker compose exec -T shell node -e "
   const { crearPool } = await import('./src/db/pool.ts');
   const pool = crearPool(process.env.DATABASE_URL);
   const { rows } = await pool.query(\"SELECT url_base FROM core.modulos WHERE codigo = 'crm'\");
   console.log(rows[0]?.url_base ?? '');
   await pool.end();
-" 2>/dev/null | tr -d '\r\n' || echo '')"
+" 2>"$crm_err" | tr -d '\r\n' || true)"
 case "$crm" in
   https://*) ok "core.modulos.url_base del CRM = $crm" ;;
-  '')        falla "no se pudo leer core.modulos.url_base del CRM" ;;
+  '')        falla "no se pudo leer core.modulos.url_base del CRM: $(head -c 300 "$crm_err" | tr '\n' ' ')" ;;
   *)         falla "core.modulos.url_base del CRM es «$crm»: debe ser absoluta (vea docs/DESPLIEGUE.md)" ;;
 esac
+rm -f "$crm_err"
 
 echo
 if [ "$fallos" -eq 0 ]; then
