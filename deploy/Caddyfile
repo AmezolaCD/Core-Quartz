@@ -55,6 +55,17 @@
 		reverse_proxy shell:4000
 	}
 
+	# Las dos rutas internas del CDH (consulta de usuario y revocación) son sólo
+	# para el shell, que las llama por la red de Docker y no pasa por aquí. Desde
+	# fuera no deben alcanzarse, aunque quien las llame tenga el secreto: una fuga
+	# del secreto permitiría enumerar usuarios y revocar sesiones a voluntad.
+	handle /cdh/api/auth/sso/usuario/* {
+		respond 404
+	}
+	handle /cdh/api/auth/sso/revocar {
+		respond 404
+	}
+
 	@cdh path /cdh /cdh/*
 	handle @cdh {
 		reverse_proxy cdh:3000
