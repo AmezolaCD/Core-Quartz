@@ -243,6 +243,24 @@ describe('R6 · desactivar a una persona', () => {
     await ana.pedir('PATCH', `${P}/api/admin/usuarios/${ID.carla}`, { cuerpo: { activo: true } });
   });
 
+  it('el reintento bloquea en Supabase a una persona dada de baja', async () => {
+    // Estado que deja un fallo previo de Supabase: baja guardada, cuenta sin bloquear.
+    await e.pool.query(`UPDATE core.usuarios SET activo = false WHERE id = $1`, [ID.carla]);
+    e.supabase.cuentas.get('carla@quartz.example')!.bloqueada = false;
+    const r = await ana.pedir('POST', `${P}/api/admin/usuarios/${ID.carla}/reintentar-revocacion`);
+    assert.equal(r.estado, 200);
+    assert.equal(e.supabase.cuentas.get('carla@quartz.example')?.bloqueada, true);
+    await ana.pedir('PATCH', `${P}/api/admin/usuarios/${ID.carla}`, { cuerpo: { activo: true } });
+  });
+
+  it('el reintento NO toca Supabase de una persona activa', async () => {
+    e.supabase.cuentas.get('eva@quartz.example')!.bloqueada = false;
+    const r = await ana.pedir('POST', `${P}/api/admin/usuarios/${ID.eva}/reintentar-revocacion`);
+    assert.equal(r.estado, 200);
+    assert.equal(e.supabase.cuentas.get('eva@quartz.example')?.bloqueada, false);
+    assert.equal(await activo(ID.eva), true);
+  });
+
   it('la única admin activa no puede desactivarse: 409', async () => {
     const r = await ana.pedir('PATCH', `${P}/api/admin/usuarios/${ID.ana}`, { cuerpo: { activo: false } });
     assert.equal(r.estado, 409);

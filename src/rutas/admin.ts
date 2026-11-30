@@ -212,6 +212,25 @@ export function rutasAdmin(deps: Dependencias): Router {
     }
 
     const avisos: string[] = [];
+
+    // Supabase sólo se reintenta si la persona sigue dada de baja: bloquear a
+    // alguien activo sería un error, y este botón no debe poder hacerlo.
+    if (!usuario.activo) {
+      try {
+        await deps.supabase.bloquear(id);
+        await deps.supabase.cerrarSesiones(id);
+      } catch (error) {
+        avisos.push('supabase');
+        await anotar(deps.pool, {
+          quien: actor,
+          accion: ACCION_REVOCACION_PENDIENTE,
+          entidad: ENTIDADES.usuario,
+          entidad_id: id,
+          despues: { donde: 'supabase', error: error instanceof Error ? error.message : String(error) },
+        });
+      }
+    }
+
     const usuarioModulo = await usuarioCdhDe(id);
     if (usuarioModulo) {
       const revocacion = await deps.cdh.revocar(usuarioModulo);
